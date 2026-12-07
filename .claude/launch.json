@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "dockops", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "dockops", "run", "dev"], "port": 5173 }
+  ]
+}

@@ -1,0 +1,187 @@
+import { useCallback, useMemo, useState } from 'react';
+import type { AircraftStatus, DockStatus, FlightStatus, Site } from '../types';
+import { AIRCRAFT, DOCK, FLIGHT, type Tone } from '../domain/status';
+import { useStore } from '../store/store';
+
+type EditForm = Pick<
+  Site,
+  | 'siteName'
+  | 'state'
+  | 'dockName'
+  | 'dockStatus'
+  | 'aircraftStatus'
+  | 'flightStatus'
+>;
+
+const STATES: Site['state'][] = ['Karnataka', 'Maharashtra'];
+
+export default function SiteEditModal({ site, onClose }: { site: Site; onClose: () => void }) {
+  const { dispatch } = useStore();
+  const [form, setForm] = useState<EditForm>(() => mapSiteToForm(site));
+
+  const setField = useCallback((key: keyof EditForm, value: EditForm[keyof EditForm]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  }, []);
+
+  const bindInput = useCallback(
+    (key: keyof EditForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+      setField(key, e.target.value as EditForm[keyof EditForm]);
+    },
+    [setField],
+  );
+
+  const dirty = useMemo(() => {
+    const current = mapSiteToForm(site);
+    for (const key of Object.keys(form) as (keyof EditForm)[]) {
+      if (form[key] !== current[key]) return true;
+    }
+    return false;
+  }, [form, site]);
+
+  const save = useCallback(() => {
+    const patch: Partial<Omit<Site, 'id' | 'workflows'>> = {
+      ...form,
+      dockName: form.dockName.trim() || site.dockName,
+    };
+    dispatch({ type: 'updateSite', siteId: site.id, patch });
+    onClose();
+  }, [dispatch, form, site.id, site.dockName, onClose]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    },
+    [onClose],
+  );
+
+  const dockOptions = useMemo(() => Object.keys(DOCK) as DockStatus[], []);
+  const aircraftOptions = useMemo(() => Object.keys(AIRCRAFT) as AircraftStatus[], []);
+  const flightOptions = useMemo(() => Object.keys(FLIGHT) as FlightStatus[], []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      onClick={onClose}
+      onKeyDown={handleKeyDown}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="site-edit-modal-title"
+    >
+      <div
+        className="fade-up w-full max-w-lg rounded-2xl border border-line bg-panel p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-5 flex items-center justify-between">
+          <h2 id="site-edit-modal-title" className="font-display text-lg font-semibold text-slate-100">
+            Edit {site.dockName}
+          </h2>
+          <button type="button" onClick={onClose} className="text-slate-500 hover:text-slate-200" aria-label="Close">
+            ✕
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Site name">
+            <input type="text" className="inp" value={form.siteName} onChange={bindInput('siteName')} required />
+          </Field>
+          <Field label="Dock name">
+            <input
+              type="text"
+              className="inp font-mono"
+              value={form.dockName}
+              onChange={(e) => setField('dockName', e.target.value.toUpperCase().trim())}
+            />
+          </Field>
+          <Field label="State">
+            <select className="inp" value={form.state} onChange={bindInput('state')}>
+              {STATES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <Chips<DockStatus> label="Dock status" map={DOCK} value={form.dockStatus} options={dockOptions} onChange={(v) => setField('dockStatus', v)} />
+        <Chips<AircraftStatus> label="Aircraft status" map={AIRCRAFT} value={form.aircraftStatus} options={aircraftOptions} onChange={(v) => setField('aircraftStatus', v)} />
+        <Chips<FlightStatus> label="Current flight" map={FLIGHT} value={form.flightStatus} options={flightOptions} onChange={(v) => setField('flightStatus', v)} />
+
+        <p className="mt-4 text-xs text-slate-500">Manual entry. Check FlightHub 2, then set here.</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="btn-ghost">
+            Cancel
+          </button>
+          <button type="button" onClick={save} className="btn-primary" disabled={!dirty}>
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function mapSiteToForm(site: Site): EditForm {
+  return {
+    siteName: site.siteName,
+    state: site.state,
+    dockName: site.dockName,
+    dockStatus: site.dockStatus,
+    aircraftStatus: site.aircraftStatus,
+    flightStatus: site.flightStatus,
+  };
+}
+
+export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function Chips<K extends string>({
+  label,
+  map,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  map: Record<K, Tone>;
+  value: K;
+  options: K[];
+  onChange: (v: K) => void;
+}) {
+  return (
+    <div className="mt-4">
+      <div className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">{label}</div>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
+        {options.map((k) => {
+          const t = map[k];
+          const on = k === value;
+          return (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(k)}
+              className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition"
+              style={{
+                borderColor: on ? t.color : 'rgba(51,65,85,0.7)',
+                color: on ? t.color : '#94a3b8',
+                background: on ? `${t.color}14` : 'transparent',
+                boxShadow: on ? `0 0 14px -4px ${t.glow}` : 'none',
+              }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: t.color }} />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

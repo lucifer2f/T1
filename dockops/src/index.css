@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: #04060d;
+  color: #e2e8f0;
+  font-family: Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* faint control-room grid */
+.bg-grid {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 20% 0%, rgba(56, 189, 248, 0.08), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 90% 100%, rgba(167, 139, 250, 0.07), transparent 60%),
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+}
+
+/* flowing dashes show direction on active edges */
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.edge-flow { stroke-dasharray: 2 12; animation: flow 1.1s linear infinite; }
+
+/* branch draw-in after dock lands */
+@keyframes draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+.edge-draw { stroke-dasharray: var(--len); animation: draw 0.9s cubic-bezier(.4,0,.2,1) both; }
+
+@keyframes nodeIn { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+.node-in { animation: nodeIn .5s cubic-bezier(.2,.9,.3,1.2) both; transform-box: fill-box; transform-origin: center; }
+
+@keyframes ring { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
+.ring-pulse { animation: ring 2.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+
+@keyframes blink { 50% { opacity: .35; } }
+.blink { animation: blink 1.6s ease-in-out infinite; }
+
+.node-scale { transition: transform .28s cubic-bezier(.2,.9,.3,1.2); transform-box: fill-box; transform-origin: center; }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.fade-up { animation: fadeUp .45s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-flow, .ring-pulse, .blink { animation: none; }
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
+
+@layer components {
+  .inp {
+    @apply w-full rounded-lg border border-line bg-deep/80 px-3 py-2 text-sm text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-sky-500/60 focus:shadow-[0_0_0_3px_rgba(56,189,248,0.12)];
+  }
+  .btn-ghost {
+    @apply rounded-lg px-4 py-2 text-sm text-slate-400 transition hover:bg-white/5 hover:text-slate-200;
+  }
+  .btn-primary {
+    @apply rounded-lg border border-sky-400/50 bg-sky-500/15 px-4 py-2 text-sm font-medium text-sky-200 shadow-[0_0_20px_-6px_rgba(56,189,248,0.6)] transition hover:bg-sky-500/25;
+  }
+  .hud {
+    @apply rounded-xl border border-line/80 bg-panel/75 backdrop-blur-md;
+  }
+}
