@@ -1,6 +1,7 @@
 import type { Activity, AppData, Site, Status, WorkflowKey } from '../types';
 import { WF } from './stages';
-import { localISO } from '../lib/date';
+import { addDays, localISO, mondayOf, todayIST } from '../lib/date';
+import { defaultTemplate, effectiveDate, weekFromTemplate } from './schedule';
 
 // Sample data only. Names are placeholders — rename sites from the dock card editor.
 
@@ -53,9 +54,7 @@ function site(n: number, state: Site['state'], partial: Pick<Site, 'dockStatus' 
 
 export function sampleData(): AppData {
   const s1 = 'site-01', s2 = 'site-02', s3 = 'site-03', s4 = 'site-04', s5 = 'site-05';
-  return {
-    version: 1,
-    sites: [
+  const sites: Site[] = [
       site(1, 'Karnataka', { dockStatus: 'online', aircraftStatus: 'idle', flightStatus: 'idle' }, {
         ac: workflow(s1, 'ac', [C, C, C, C, P], {
           4: { waitingFor: 'CAD team', nextAction: 'Check AC report completion with CAD team' },
@@ -97,6 +96,25 @@ export function sampleData(): AppData {
         }),
         site: workflow(s5, 'site', [N]),
       }),
-    ],
-  };
+  ];
+  const { schedule, template } = sampleSchedule(sites);
+  return { version: 2, sites, schedule, template };
+}
+
+/** Last week mostly flown (mixed timing, one moved), this week planned. */
+function sampleSchedule(sites: Site[]): Pick<AppData, 'schedule' | 'template'> {
+  const template = defaultTemplate(sites);
+  const thisWeek = mondayOf(todayIST());
+  const lastWeek = addDays(thisWeek, -7);
+  const prev = weekFromTemplate(lastWeek, sites, template, []).map((a, i) => {
+    if (a.id.endsWith('site-04:ac')) {
+      const to = addDays(a.originalDate, 1);
+      return { ...a, status: 'completed' as const, revisedDate: to, actualFlightDate: to, actualCompletionDate: to, remarks: 'Rain on planned day.', history: [{ at: a.createdAt, from: a.originalDate, to, reason: 'Rain' }] };
+    }
+    const shift = i === 2 ? -1 : i === 7 ? 1 : 0; // one early, one late
+    const d = addDays(effectiveDate(a), shift);
+    return i === 11 ? { ...a, status: 'pending' as const } : { ...a, status: 'completed' as const, actualFlightDate: d, actualCompletionDate: d };
+  });
+  const cur = weekFromTemplate(thisWeek, sites, template, []);
+  return { template, schedule: [...prev, ...cur] };
 }

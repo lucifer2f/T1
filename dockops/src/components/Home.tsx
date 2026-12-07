@@ -1,40 +1,28 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useStore } from '../store/store';
 import DockCard from './DockCard';
 import SiteEditModal from './SiteEditModal';
-import { downloadBackup, parseBackup } from '../store/persistence';
+import DataMenu from './DataMenu';
+import { newSite } from '../domain/sites';
+import { isoWeek, todayIST, TZ } from '../lib/date';
 import type { DockStatus, Site } from '../types';
 import { DOCK } from '../domain/status';
 
 function weekLabel() {
-  const d = new Date();
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dayNum = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  const wk = Math.ceil(((t.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return `WK ${String(wk).padStart(2, '0')}`;
+  return `WK ${String(isoWeek(todayIST())).padStart(2, '0')}`;
 }
 
+export { Logo };
+
 export default function Home({ onOpen }: { onOpen: (id: string, rect: DOMRect | null) => void }) {
-  const { data, dispatch } = useStore();
+  const { data } = useStore();
   const [editing, setEditing] = useState<Site | null>(null);
-  const [menu, setMenu] = useState(false);
+  const [adding, setAdding] = useState<Site | null>(null);
   const [stateF, setStateF] = useState<'all' | Site['state']>('all');
   const [dockF, setDockF] = useState<'all' | DockStatus>('all');
   const shown = data.sites.filter((s) => (stateF === 'all' || s.state === stateF) && (dockF === 'all' || s.dockStatus === dockF));
-  const fileRef = useRef<HTMLInputElement>(null);
 
-  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-
-  const onImport = async (f: File) => {
-    try {
-      const d = parseBackup(await f.text());
-      if (confirm('Replace all current data with this backup?')) dispatch({ type: 'replace', data: d });
-    } catch (e) {
-      alert((e as Error).message);
-    }
-  };
+  const today = new Date().toLocaleDateString('en-IN', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
     <div className="min-h-full bg-grid fade-up">
@@ -53,30 +41,14 @@ export default function Home({ onOpen }: { onOpen: (id: string, rect: DOMRect | 
             <div className="font-mono text-xs tracking-widest text-sky-300/80">{weekLabel()}</div>
             <div className="text-xs text-slate-500">{today}</div>
           </div>
-          <div className="relative">
-            <button
-              onClick={() => setMenu((m) => !m)}
-              className="rounded-lg border border-line bg-panel/70 px-3 py-2 font-mono text-[11px] uppercase tracking-widest text-slate-400 transition hover:border-sky-500/40 hover:text-slate-200"
-            >
-              Data ▾
-            </button>
-            {menu && (
-              <div className="absolute right-0 z-20 mt-2 w-52 overflow-hidden rounded-xl border border-line bg-panel/95 text-sm shadow-2xl backdrop-blur" onMouseLeave={() => setMenu(false)}>
-                <MenuItem onClick={() => { downloadBackup(data); setMenu(false); }}>Export backup (.json)</MenuItem>
-                <MenuItem onClick={() => { fileRef.current?.click(); setMenu(false); }}>Import backup…</MenuItem>
-                <MenuItem
-                  danger
-                  onClick={() => {
-                    setMenu(false);
-                    if (confirm('Reset everything to sample data? Export a backup first if you need it.')) dispatch({ type: 'reset' });
-                  }}
-                >
-                  Reset to sample data
-                </MenuItem>
-              </div>
-            )}
-            <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && onImport(e.target.files[0])} />
-          </div>
+          <a
+            href="#/schedule"
+            data-testid="nav-schedule"
+            className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 font-mono text-[11px] uppercase tracking-widest text-sky-200 transition hover:border-sky-400/60 hover:bg-sky-500/20"
+          >
+            Weekly schedule
+          </a>
+          <DataMenu />
         </div>
       </header>
 
@@ -86,8 +58,13 @@ export default function Home({ onOpen }: { onOpen: (id: string, rect: DOMRect | 
             <h1 className="font-display text-3xl font-semibold text-slate-100">Dock Network</h1>
             <p className="mt-1 text-sm text-slate-500">Select a dock to open its workflow map.</p>
           </div>
-          <div className="hidden font-mono text-[11px] uppercase tracking-[0.2em] text-slate-600 md:block">
-            {data.sites.length} docks · Karnataka · Maharashtra
+          <div className="flex items-center gap-4">
+            <div className="hidden font-mono text-[11px] uppercase tracking-[0.2em] text-slate-600 md:block">
+              {data.sites.length} docks · Karnataka · Maharashtra
+            </div>
+            <button onClick={() => setAdding(newSite(data.sites))} className="btn-primary" data-testid="add-dock">
+              + Add dock
+            </button>
           </div>
         </div>
 
@@ -116,10 +93,21 @@ export default function Home({ onOpen }: { onOpen: (id: string, rect: DOMRect | 
           {shown.map((s, i) => (
             <DockCard key={s.id} site={s} index={i} onOpen={onOpen} onEdit={() => setEditing(s)} />
           ))}
+          {stateF === 'all' && dockF === 'all' && (
+            <button
+              onClick={() => setAdding(newSite(data.sites))}
+              className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-slate-500 transition hover:border-sky-400/50 hover:text-sky-200 fade-up"
+              style={{ animationDelay: `${shown.length * 70}ms` }}
+            >
+              <span className="text-3xl leading-none">+</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.2em]">Add dock</span>
+            </button>
+          )}
         </div>
       </main>
 
       {editing && <SiteEditModal site={editing} onClose={() => setEditing(null)} />}
+      {adding && <SiteEditModal key={adding.id} site={adding} isNew onClose={() => setAdding(null)} />}
     </div>
   );
 }
@@ -143,14 +131,6 @@ function FilterGroup<V extends string>({ value, onChange, options }: { value: V;
         );
       })}
     </div>
-  );
-}
-
-function MenuItem({ children, onClick, danger }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
-  return (
-    <button onClick={onClick} className={`block w-full px-4 py-2.5 text-left transition hover:bg-white/5 ${danger ? 'text-rose-300' : 'text-slate-300'}`}>
-      {children}
-    </button>
   );
 }
 
