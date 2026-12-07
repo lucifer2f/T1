@@ -1,11 +1,25 @@
 import { useEffect, useState } from 'react';
 import Home from './components/Home';
 import SiteView from './components/site/SiteView';
+import SchedulePage from './components/schedule/SchedulePage';
 import { useStore } from './store/store';
+import type { WorkflowKey } from './types';
 
-function readRoute(): { siteId: string | null } {
-  const m = window.location.hash.match(/^#\/site\/([\w-]+)/);
-  return { siteId: m ? m[1] : null };
+// #/                                 home
+// #/site/<id>[/<wf>][?from=<hash>]   site map (optionally opening one workflow's flight stage)
+// #/schedule[/<monday>]              weekly schedule
+type Route = { siteId: string | null; wf: WorkflowKey | null; from: string | null; schedule: boolean; week: string | null };
+function readRoute(): Route {
+  const h = window.location.hash;
+  const m = h.match(/^#\/site\/([\w-]+)(?:\/(ac|dc|site))?(?:\?from=([^&]+))?/);
+  const sc = h.match(/^#\/schedule(?:\/(\d{4}-\d{2}-\d{2}))?/);
+  return {
+    siteId: m ? m[1] : null,
+    wf: m && m[2] ? (m[2] as WorkflowKey) : null,
+    from: m && m[3] ? decodeURIComponent(m[3]) : null,
+    schedule: !!sc,
+    week: sc && sc[1] ? sc[1] : null,
+  };
 }
 
 export default function App() {
@@ -33,12 +47,15 @@ export default function App() {
         key={site.id}
         site={site}
         flyFrom={flyFrom}
+        focusWf={route.wf}
+        backLabel={route.from?.startsWith('schedule') ? 'Schedule' : 'Docks'}
         onBack={() => {
           setFlyFrom(null);
-          window.location.hash = '#/';
+          window.location.hash = route.from ? `#/${route.from}` : '#/';
         }}
       />
     );
   }
+  if (route.schedule) return <SchedulePage week={route.week} />;
   return <Home onOpen={openSite} />;
 }

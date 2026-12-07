@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Site } from '../../types';
+import type { Site, WorkflowKey } from '../../types';
 import { STATUS, STATUS_ORDER } from '../../domain/status';
 import { WF } from '../../domain/stages';
 import type { AttentionItem } from '../../domain/derive';
@@ -13,7 +13,20 @@ import AttentionPanel from './AttentionPanel';
 type Phase = 'fly' | 'land' | 'ready';
 type Key = { wf: NodeRef['wf']; index: number };
 
-export default function SiteView({ site, flyFrom, onBack }: { site: Site; flyFrom: DOMRect | null; onBack: () => void }) {
+export default function SiteView({
+  site,
+  flyFrom,
+  onBack,
+  focusWf = null,
+  backLabel = 'Docks',
+}: {
+  site: Site;
+  flyFrom: DOMRect | null;
+  onBack: () => void;
+  /** Opened from the schedule: focus this workflow and open its flight stage. */
+  focusWf?: WorkflowKey | null;
+  backLabel?: string;
+}) {
   const bounds = useMemo(worldBounds, []);
   const insets = useMemo(() => ({ left: 24, right: 24, top: 80, bottom: 40 }), []);
   const pz = usePanZoom(bounds, insets);
@@ -48,6 +61,21 @@ export default function SiteView({ site, flyFrom, onBack }: { site: Site; flyFro
     const t = window.setTimeout(() => setPhase('ready'), 720);
     return () => clearTimeout(t);
   }, [phase]);
+
+  // opened from the weekly schedule → go to that branch's flight stage
+  useEffect(() => {
+    if (!focusWf || phase !== 'ready') return;
+    const t = window.setTimeout(() => {
+      const p = nodePos(focusWf, 0);
+      pz.focus(p.x + 120, p.y, Math.max(pz.view.k, 1.05));
+      setFlash(site.workflows[focusWf][0].id);
+      window.setTimeout(() => setFlash(null), 1800);
+      setSelected({ wf: focusWf, index: 0 });
+    }, 80);
+    return () => clearTimeout(t);
+    // run once per arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusWf, phase === 'ready']);
 
   // keyboard
   useEffect(() => {
@@ -212,7 +240,7 @@ export default function SiteView({ site, flyFrom, onBack }: { site: Site; flyFro
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-4" style={{ opacity: phase === 'ready' ? 1 : 0, transition: 'opacity .5s' }}>
         <div className="pointer-events-auto flex items-center gap-3" data-no-pan>
           <button onClick={() => okToLeave() && onBack()} className="hud flex items-center gap-2 px-3 py-2 text-sm text-slate-300 transition hover:border-sky-500/40 hover:text-white">
-            <span>←</span> Docks
+            <span>←</span> {backLabel}
           </button>
           <div className="hidden font-mono text-[11px] uppercase tracking-[0.2em] text-slate-500 sm:block">
             {site.siteName} <span className="text-slate-700">/</span> workflow map

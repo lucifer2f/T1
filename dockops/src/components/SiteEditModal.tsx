@@ -15,8 +15,10 @@ type EditForm = Pick<
 
 const STATES: Site['state'][] = ['Karnataka', 'Maharashtra'];
 
-export default function SiteEditModal({ site, onClose }: { site: Site; onClose: () => void }) {
-  const { dispatch } = useStore();
+/** Edit a dock, or create one when `isNew` (site is then a blank from newSite()). */
+export default function SiteEditModal({ site, onClose, isNew = false }: { site: Site; onClose: () => void; isNew?: boolean }) {
+  const { data, dispatch } = useStore();
+  const [err, setErr] = useState('');
   const [form, setForm] = useState<EditForm>(() => mapSiteToForm(site));
 
   const setField = useCallback((key: keyof EditForm, value: EditForm[keyof EditForm]) => {
@@ -26,6 +28,7 @@ export default function SiteEditModal({ site, onClose }: { site: Site; onClose: 
   const bindInput = useCallback(
     (key: keyof EditForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       setField(key, e.target.value as EditForm[keyof EditForm]);
+      setErr('');
     },
     [setField],
   );
@@ -39,13 +42,21 @@ export default function SiteEditModal({ site, onClose }: { site: Site; onClose: 
   }, [form, site]);
 
   const save = useCallback(() => {
+    const dockName = form.dockName.trim() || site.dockName;
+    if (!form.siteName.trim()) return setErr('Site name is required.');
+    if (data.sites.some((s) => s.id !== site.id && s.dockName === dockName)) return setErr(`${dockName} already exists. Pick another dock name.`);
+    if (isNew) {
+      dispatch({ type: 'addSite', site: { ...site, ...form, siteName: form.siteName.trim(), dockName } });
+      onClose();
+      return;
+    }
     const patch: Partial<Omit<Site, 'id' | 'workflows'>> = {
       ...form,
       dockName: form.dockName.trim() || site.dockName,
     };
     dispatch({ type: 'updateSite', siteId: site.id, patch });
     onClose();
-  }, [dispatch, form, site.id, site.dockName, onClose]);
+  }, [dispatch, form, site, onClose, isNew, data.sites]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -73,7 +84,7 @@ export default function SiteEditModal({ site, onClose }: { site: Site; onClose: 
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 id="site-edit-modal-title" className="font-display text-lg font-semibold text-slate-100">
-            Edit {site.dockName}
+            {isNew ? 'Add new dock' : `Edit ${site.dockName}`}
           </h2>
           <button type="button" onClick={onClose} className="text-slate-500 hover:text-slate-200" aria-label="Close">
             ✕
@@ -89,7 +100,7 @@ export default function SiteEditModal({ site, onClose }: { site: Site; onClose: 
               type="text"
               className="inp font-mono"
               value={form.dockName}
-              onChange={(e) => setField('dockName', e.target.value.toUpperCase().trim())}
+              onChange={(e) => { setField('dockName', e.target.value.toUpperCase().trim()); setErr(''); }}
             />
           </Field>
           <Field label="State">
@@ -107,12 +118,15 @@ export default function SiteEditModal({ site, onClose }: { site: Site; onClose: 
         <Chips<AircraftStatus> label="Aircraft status" map={AIRCRAFT} value={form.aircraftStatus} options={aircraftOptions} onChange={(v) => setField('aircraftStatus', v)} />
         <Chips<FlightStatus> label="Current flight" map={FLIGHT} value={form.flightStatus} options={flightOptions} onChange={(v) => setField('flightStatus', v)} />
 
-        <p className="mt-4 text-xs text-slate-500">Manual entry. Check FlightHub 2, then set here.</p>
+        <p className="mt-4 text-xs text-slate-500">
+          {isNew ? 'Creates AC, DC and Site Monitoring workflows (all Not Started) and a slot in the fixed weekly schedule.' : 'Manual entry. Check FlightHub 2, then set here.'}
+        </p>
+        {err && <p className="mt-2 text-xs text-rose-300" data-testid="site-err">{err}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="btn-ghost">
             Cancel
           </button>
-          <button type="button" onClick={save} className="btn-primary" disabled={!dirty}>
+          <button type="button" onClick={save} className="btn-primary disabled:opacity-40" disabled={!isNew && !dirty} data-testid="site-save">
             Save
           </button>
         </div>
