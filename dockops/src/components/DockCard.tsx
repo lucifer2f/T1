@@ -1,6 +1,8 @@
-import { useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import type { Site } from '../types';
 import { AIRCRAFT, DOCK, FLIGHT, type Tone } from '../domain/status';
+
+const LiveFeed = lazy(() => import('./LiveFeed'));
 
 // Exactly four fields: site+location, dock status, aircraft status, flight status.
 export default function DockCard({
@@ -76,9 +78,12 @@ export default function DockCard({
         <Row label="Flight" tone={FLIGHT[site.flightStatus]} live={site.flightStatus === 'flying'} dim={offline} />
       </div>
 
-      <div className="pointer-events-none absolute bottom-4 right-5 translate-x-2 font-mono text-[10px] uppercase tracking-widest text-sky-300/0 transition group-hover:translate-x-0 group-hover:text-sky-300/70">
-        open →
-      </div>
+      {site.flightStatus === 'flying' && !offline && (
+        <Suspense fallback={<div className="mt-4 aspect-video animate-pulse rounded-lg bg-white/5" />}>
+          <LiveFeed dockName={site.dockName} />
+        </Suspense>
+      )}
+
     </div>
   );
 }

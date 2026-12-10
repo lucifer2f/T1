@@ -13,6 +13,11 @@ type EditForm = Pick<
   | 'flightStatus'
 >;
 
+// Only these are selectable in the edit form.
+const DOCK_OPTIONS: DockStatus[] = ['online', 'offline'];
+const AIRCRAFT_OPTIONS: AircraftStatus[] = ['idle', 'charging'];
+const FLIGHT_OPTIONS: FlightStatus[] = ['idle', 'preparing', 'flying'];
+
 const STATES: Site['state'][] = ['Karnataka', 'Maharashtra'];
 
 /** Edit a dock, or create one when `isNew` (site is then a blank from newSite()). */
@@ -65,9 +70,9 @@ export default function SiteEditModal({ site, onClose, isNew = false }: { site: 
     [onClose],
   );
 
-  const dockOptions = useMemo(() => Object.keys(DOCK) as DockStatus[], []);
-  const aircraftOptions = useMemo(() => Object.keys(AIRCRAFT) as AircraftStatus[], []);
-  const flightOptions = useMemo(() => Object.keys(FLIGHT) as FlightStatus[], []);
+  const dockOptions = DOCK_OPTIONS;
+  const aircraftOptions = AIRCRAFT_OPTIONS;
+  const flightOptions = FLIGHT_OPTIONS;
 
   return (
     <div
@@ -140,9 +145,9 @@ function mapSiteToForm(site: Site): EditForm {
     siteName: site.siteName,
     state: site.state,
     dockName: site.dockName,
-    dockStatus: site.dockStatus,
-    aircraftStatus: site.aircraftStatus,
-    flightStatus: site.flightStatus,
+    dockStatus: DOCK_OPTIONS.includes(site.dockStatus) ? site.dockStatus : 'online',
+    aircraftStatus: AIRCRAFT_OPTIONS.includes(site.aircraftStatus) ? site.aircraftStatus : 'idle',
+    flightStatus: FLIGHT_OPTIONS.includes(site.flightStatus) ? site.flightStatus : 'idle',
   };
 }
 

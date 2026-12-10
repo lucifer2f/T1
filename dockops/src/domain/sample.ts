@@ -66,14 +66,14 @@ export function sampleData(): AppData {
           5: { nextAction: 'Upload PPE report to Spectra' },
         }),
       }),
-      site(2, 'Karnataka', { dockStatus: 'online', aircraftStatus: 'flying', flightStatus: 'flying' }, {
+      site(2, 'Karnataka', { dockStatus: 'online', aircraftStatus: 'idle', flightStatus: 'flying' }, {
         ac: workflow(s2, 'ac', [C, C, C, C, 'pending'], {
           4: { waitingFor: 'CAD team', nextAction: 'Check report completion' },
         }),
         dc: workflow(s2, 'dc', [P]),
         site: workflow(s2, 'site', [N]),
       }),
-      site(3, 'Karnataka', { dockStatus: 'warning', aircraftStatus: 'charging', flightStatus: 'completed' }, {
+      site(3, 'Karnataka', { dockStatus: 'online', aircraftStatus: 'charging', flightStatus: 'idle' }, {
         ac: workflow(s3, 'ac', [C, C, P]),
         dc: workflow(s3, 'dc', [C, C, C, P], {
           3: { waitingFor: 'Spectra processing', nextAction: 'Check ortho processing on Spectra' },
@@ -82,14 +82,14 @@ export function sampleData(): AppData {
           5: { nextAction: 'Upload final report' },
         }),
       }),
-      site(4, 'Maharashtra', { dockStatus: 'online', aircraftStatus: 'available', flightStatus: 'idle' }, {
+      site(4, 'Maharashtra', { dockStatus: 'online', aircraftStatus: 'idle', flightStatus: 'idle' }, {
         ac: workflow(s4, 'ac', ['delayed'], {
           0: { notes: 'Rain on planned day. Carry forward.', nextAction: 'Re-fly AC routes when weather clears' },
         }),
         dc: workflow(s4, 'dc', [C, C, C, C, C, C, C, C]),
         site: workflow(s4, 'site', [C, C, P]),
       }),
-      site(5, 'Maharashtra', { dockStatus: 'offline', aircraftStatus: 'maintenance', flightStatus: 'idle' }, {
+      site(5, 'Maharashtra', { dockStatus: 'offline', aircraftStatus: 'charging', flightStatus: 'idle' }, {
         ac: workflow(s5, 'ac', [N]),
         dc: workflow(s5, 'dc', ['blocked'], {
           0: { waitingFor: 'Dock offline', nextAction: 'Restore dock connectivity before mapping flight' },
