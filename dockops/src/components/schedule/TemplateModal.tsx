@@ -5,7 +5,7 @@ import { WF } from '../../domain/stages';
 import { WF_ORDER, templateFor } from '../../domain/schedule';
 import { DAY_SHORT } from '../../lib/date';
 
-/** Fixed Mon–Fri plan. Used only when a NEW week is created; existing weeks never change. */
+/** Fixed Mon–Fri plan. Fills new weeks, and moves not-yet-worked items from today onward. */
 export default function TemplateModal({ onClose }: { onClose: () => void }) {
   const { data, dispatch } = useStore();
   const [t, setT] = useState<ScheduleTemplate>(() =>
@@ -21,7 +21,7 @@ export default function TemplateModal({ onClose }: { onClose: () => void }) {
           <h2 className="font-display text-lg font-semibold text-slate-100">Fixed weekly schedule</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-200" aria-label="Close">✕</button>
         </div>
-        <p className="mb-5 text-xs text-slate-500">Pick the planned day for each operation. Used when you create a new week. Weeks already created are not changed.</p>
+        <p className="mb-5 text-xs text-slate-500">Pick the planned day for each operation. Updates upcoming items not yet worked on, and fills new weeks. Past, flown and rescheduled items stay.</p>
 
         <div className="space-y-2">
           {data.sites.map((s) => (

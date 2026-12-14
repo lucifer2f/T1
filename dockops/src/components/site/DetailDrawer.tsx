@@ -60,6 +60,12 @@ export default function DetailDrawer({
     return { id: uid(), label: link.label.trim() || host, url };
   };
 
+  // completion date follows the status: newly completed = today, not completed = none
+  const setStatus = (status: Status) => {
+    const completedAt = status !== 'completed' ? undefined : node.activity.status === 'completed' ? node.activity.completedAt : today();
+    setF({ ...f, status, completedAt });
+  };
+
   const save = () => {
     const out = { ...f };
     // Save also keeps a link typed but not yet added
@@ -108,7 +114,7 @@ export default function DetailDrawer({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
-        <Chips<Status> label="Status" map={STATUS} options={STATUS_ORDER} value={f.status} onChange={(v) => setF({ ...f, status: v })} />
+        <Chips<Status> label="Status" map={STATUS} options={STATUS_ORDER} value={f.status} onChange={setStatus} />
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Completion date">

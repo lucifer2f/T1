@@ -132,7 +132,6 @@ async function typeInto(label, text) {
 const btn = (scope, text) => `[...document.querySelectorAll('${scope} button')].find(b => b.textContent.trim() === ${JSON.stringify(text)})`;
 const tid = (id) => `document.querySelector('[data-testid="${id}"]')`;
 const card = (id) => `document.querySelector('button[data-sched-id="${id}"]')`;
-const ghost = (id) => `document.querySelector('[data-ghost-for="${id}"]')`;
 const stored = () => js(`JSON.parse(localStorage.getItem('dockops.data.v1'))`);
 async function shot(name) {
   const r = await send('Page.captureScreenshot', { format: 'png' });
@@ -236,9 +235,8 @@ try {
       check(after.originalDate === a.originalDate && after.originalDay === a.originalDay, `${a.id}: original date kept after reschedule`);
       check(after.revisedDate === to && after.status === 'rescheduled', `${a.id}: revised date ${to} stored, status Rescheduled`);
       check(after.history.length === 1 && after.history[0].from === a.originalDate && after.history[0].to === to && after.history[0].reason === `Rain test ${a.siteId}`, `${a.id}: history entry recorded`);
-      check((await cellOf(a.id)) === `${a.siteId}:${to}`, `${a.id}: card shown on revised date`);
-      check((await js(`${ghost(a.id)}?.closest('[data-cell]')?.dataset.cell`)) === `${a.siteId}:${a.originalDate}`, `${a.id}: dashed original slot still visible on ${a.originalDate}`);
-      check(await js(`${card(a.id)}.querySelector('[data-role=moved-from]')?.textContent.includes('planned')`), `${a.id}: card says where it was planned`);
+      check((await cellOf(a.id)) === `${a.siteId}:${a.originalDate}`, `${a.id}: card stays on fixed date ${a.originalDate}`);
+      check(await js(`${card(a.id)}.querySelector('[data-role=moved-to]')?.textContent.includes('moved')`), `${a.id}: card says where it moved`);
       // then fly it on the revised date
       await openCard(a.id);
       await click(btn(D, 'Completed'));
@@ -335,7 +333,18 @@ try {
   await click(`document.querySelector('[data-tpl="site-01:dc:3"]')`);
   await click(tid('template-save'));
   check((await stored()).template['site-01'].dc === 3, 'template saved: site-01 DC on Thu');
-  check(JSON.stringify((await stored()).schedule.filter((a) => a.weekId === NEXT).map(strip)) === JSON.stringify(nextItems.map(strip)), 'template change does not alter existing weeks');
+  const edited = (await stored()).schedule;
+  check(edited.find((a) => a.id === `${NEXT}:site-01:dc`)?.originalDate === addDays(NEXT, 3), 'template change moves untouched upcoming item to Thu');
+  check(JSON.stringify(edited.filter((a) => a.weekId === NEXT && a.id !== `${NEXT}:site-01:dc`).map(strip)) === JSON.stringify(nextItems.filter((a) => a.id !== `${NEXT}:site-01:dc`).map(strip)), 'other upcoming items unchanged');
+  check(JSON.stringify(edited.filter((a) => a.weekId === W).map(strip)) === JSON.stringify(curSnap), 'worked-on items unchanged by template edit');
+  await click(tid('week-today'));
+  await click(tid('week-next'));
+  await openCard(`${NEXT}:site-01:dc`);
+  await click(tid('open-workflow'));
+  await sleep(1600);
+  const label = await js(`document.querySelector('[data-role=plan-date][data-for=dc]')?.textContent`);
+  check(label?.includes(String(Number(addDays(NEXT, 3).slice(8))).padStart(2, '0')), `node map shows same date as calendar (${label})`);
+  await go(`#/schedule/${NEXT}`, 1500);
   await click(tid('week-next'));
   await click(tid('create-template'));
   data = await stored();
@@ -352,8 +361,8 @@ try {
   check(JSON.stringify(afterReload) === JSON.stringify(beforeReload), 'stored data identical after reload');
   for (const a of items) {
     const sa = afterReload.schedule.find((x) => x.id === a.id);
-    check((await js(`${card(a.id)}?.dataset.status`)) === 'completed' && (await cellOf(a.id)) === `${a.siteId}:${sa.revisedDate ?? sa.originalDate}`, `${a.id}: still completed and in place after reload`);
-    if (plan[a.id] === 'resched') check(await js(`!!${ghost(a.id)}`), `${a.id}: original slot still shown after reload`);
+    check((await js(`${card(a.id)}?.dataset.status`)) === 'completed' && (await cellOf(a.id)) === `${a.siteId}:${sa.originalDate}`, `${a.id}: still completed and in place after reload`);
+    if (plan[a.id] === 'resched') check(await js(`!!${card(a.id)}.querySelector('[data-role=moved-to]')`), `${a.id}: move note still shown after reload`);
   }
 
   // ---------- 8. export / import ----------

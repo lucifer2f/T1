@@ -2,6 +2,7 @@ import { memo } from 'react';
 import type { Activity, Site, Status, WorkflowKey } from '../../types';
 import { WORKFLOWS, WF } from '../../domain/stages';
 import { STATUS } from '../../domain/status';
+import { fmtDay } from '../../lib/date';
 import { currentIndex, waitingFor } from '../../domain/derive';
 import { DOCK_R, FIRST_X, NODE_R, ROW_Y, curve, curveMid, nodePos, trunk } from '../../lib/layout';
 import { StageGlyph, StatusGlyph } from './Icons';
@@ -19,6 +20,7 @@ interface Props {
   hoveredId: string | null;
   selectedId: string | null;
   flashId: string | null;
+  plan: Record<WorkflowKey, string | undefined>; // fixed flight date in the calendar, per workflow
   onHover: (n: NodeRef | null, e?: React.PointerEvent) => void;
   onActivate: (n: NodeRef, e: React.MouseEvent) => void;
 }
@@ -49,7 +51,7 @@ export default function WorkflowGraph(p: Props) {
         ))}
       </defs>
 
-      {p.ready && WORKFLOWS.map((w) => <Branch key={w.key} wf={w.key} acts={p.site.workflows[w.key]} {...p} ts={ts} />)}
+      {p.ready && WORKFLOWS.map((w) => <Branch key={w.key} wf={w.key} acts={p.site.workflows[w.key]} {...p} ts={ts} planDate={p.plan[w.key]} />)}
 
       <DockNode name={p.site.dockName} visible={p.ready} ts={ts} />
     </g>
@@ -78,9 +80,9 @@ function DockNode({ name, visible, ts }: { name: string; visible: boolean; ts: n
   );
 }
 
-type BranchProps = Props & { wf: WorkflowKey; acts: Activity[]; ts: number };
+type BranchProps = Props & { wf: WorkflowKey; acts: Activity[]; ts: number; planDate?: string };
 
-const Branch = memo(function Branch({ wf, acts, ts, hoveredId, selectedId, flashId, onHover, onActivate }: BranchProps) {
+const Branch = memo(function Branch({ wf, acts, ts, hoveredId, selectedId, flashId, onHover, onActivate, planDate }: BranchProps) {
   const def = WF[wf];
   const ci = currentIndex(acts);
   const done = acts.filter((a) => a.status === 'completed').length;
@@ -117,6 +119,9 @@ const Branch = memo(function Branch({ wf, acts, ts, hoveredId, selectedId, flash
           {def.name.toUpperCase()}
           <tspan fill="#64748b" fontFamily="JetBrains Mono, monospace" fontWeight={400} fontSize={11 * ts} dx={10 * ts}>
             {done}/{acts.length}
+          </tspan>
+          <tspan data-role="plan-date" data-for={wf} fill="#94a3b8" fontFamily="JetBrains Mono, monospace" fontWeight={400} fontSize={11 * ts} letterSpacing="0.08em" dx={10 * ts}>
+            {planDate ? `FLIGHT ${fmtDay(planDate).toUpperCase()}` : 'NOT PLANNED'}
           </tspan>
         </text>
         <line x1={0} x2={120 * ts} y1={9 * ts} y2={9 * ts} stroke={def.color} strokeOpacity={0.3} />
