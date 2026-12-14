@@ -74,7 +74,26 @@ export function weekFromPrevious(weekId: string, existing: ScheduledActivity[]):
     .filter((e) => !have.has(e.id));
 }
 
-/** Where the item sits on the board now. */
+/**
+ * Fixed schedule edited → move plan items nobody has worked on yet (today or later, in this and later weeks).
+ * Anything flown, rescheduled, re-statused or in the past is left alone.
+ */
+export function applyTemplate(existing: ScheduledActivity[], t: ScheduleTemplate, today = todayIST()): ScheduledActivity[] {
+  return existing.map((a) => {
+    const slot = t[a.siteId]?.[a.wf];
+    const untouched = a.status === 'scheduled' && !a.history.length && !a.actualFlightDate && !a.actualCompletionDate;
+    if (slot === undefined || !untouched || a.originalDate < today) return a;
+    const date = addDays(a.weekId, slot);
+    if (date === a.originalDate || date < today) return a;
+    return { ...a, originalDate: date, originalDay: dayShort(date), updatedAt: new Date().toISOString() };
+  });
+}
+
+/** The week's record for one site + workflow, i.e. what the calendar shows for that week. */
+export const scheduledFor = (items: ScheduledActivity[], weekId: string, siteId: string, wf: WorkflowKey) =>
+  items.find((a) => a.id === scheduleId(weekId, siteId, wf));
+
+/** Latest planned date for the item (revised wins). */
 export const effectiveDate = (a: ScheduledActivity) => a.revisedDate ?? a.originalDate;
 export const isCarriedForward = (a: ScheduledActivity) => !!a.revisedDate && a.revisedDate > a.originalDate;
 export const isMoved = (a: ScheduledActivity) => !!a.revisedDate && a.revisedDate !== a.originalDate;

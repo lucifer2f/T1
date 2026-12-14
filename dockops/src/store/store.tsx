@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 import type { Activity, AppData, ScheduleTemplate, ScheduledActivity, Site, WorkflowKey } from '../types';
-import { defaultTemplate, effectiveDate } from '../domain/schedule';
+import { applyTemplate, defaultTemplate, effectiveDate } from '../domain/schedule';
 import { localPersistence } from './persistence';
 import { sampleData } from '../domain/sample';
 
@@ -52,7 +52,7 @@ function reducer(state: AppData, action: Action): AppData {
     case 'replace':
       return action.data;
     case 'setTemplate':
-      return { ...state, template: action.template };
+      return { ...state, template: action.template, schedule: applyTemplate(state.schedule, action.template) };
     case 'addScheduled': {
       const have = new Set(state.schedule.map((a) => a.id));
       return { ...state, schedule: [...state.schedule, ...action.items.filter((a) => !have.has(a.id))] };

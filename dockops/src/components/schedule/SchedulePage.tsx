@@ -20,20 +20,14 @@ export default function SchedulePage({ week: weekParam }: { week: string | null 
   const [openId, setOpenId] = useState<string | null>(null);
   const [editTemplate, setEditTemplate] = useState(false);
 
-  // items placed by where they sit NOW (revised date wins), plus ghosts in their original slot
-  const { placed, ghosts, weekCount } = useMemo(() => {
-    const inWeek = (d: string) => d >= week && d <= weekEnd;
-    return {
-      placed: data.schedule.filter((a) => inWeek(effectiveDate(a))),
-      ghosts: data.schedule.filter((a) => isMoved(a) && inWeek(a.originalDate)),
-      weekCount: data.schedule.filter((a) => a.weekId === week).length,
-    };
-  }, [data.schedule, week, weekEnd]);
+  // calendar shows the FIXED plan only: every item sits on its original date, even if rescheduled
+  const placed = useMemo(() => data.schedule.filter((a) => a.originalDate >= week && a.originalDate <= weekEnd), [data.schedule, week, weekEnd]);
+  const weekCount = data.schedule.filter((a) => a.weekId === week).length;
 
-  // Mon–Fri always; Sat/Sun only if something lands there
+  // Mon–Fri always; Sat/Sun only if something is planned there
   const days = [0, 1, 2, 3, 4, 5, 6]
     .map((i) => addDays(week, i))
-    .filter((d, i) => i < 5 || placed.some((a) => effectiveDate(a) === d) || ghosts.some((a) => a.originalDate === d));
+    .filter((d, i) => i < 5 || placed.some((a) => a.originalDate === d));
 
   const expected = data.sites.length * 3;
   const prevCount = data.schedule.filter((a) => a.weekId === addDays(week, -7)).length;
@@ -121,7 +115,7 @@ export default function SchedulePage({ week: weekParam }: { week: string | null 
             ))}
 
             {data.sites.map((s) => (
-              <Lane key={s.id} site={s} days={days} today={today} placed={placed} ghosts={ghosts} onOpen={setOpenId} />
+              <Lane key={s.id} site={s} days={days} today={today} placed={placed} onOpen={setOpenId} />
             ))}
           </div>
         </div>
@@ -135,7 +129,7 @@ export default function SchedulePage({ week: weekParam }: { week: string | null 
 
 const dayIdx = (d: string, week: string) => Math.round((Date.parse(d) - Date.parse(week)) / 86400000);
 
-function Lane({ site, days, today, placed, ghosts, onOpen }: { site: Site; days: string[]; today: string; placed: ScheduledActivity[]; ghosts: ScheduledActivity[]; onOpen: (id: string) => void }) {
+function Lane({ site, days, today, placed, onOpen }: { site: Site; days: string[]; today: string; placed: ScheduledActivity[]; onOpen: (id: string) => void }) {
   return (
     <>
       <div className="flex flex-col justify-center rounded-xl border border-line/70 bg-panel/60 px-4 py-3">
@@ -144,12 +138,10 @@ function Lane({ site, days, today, placed, ghosts, onOpen }: { site: Site; days:
         <div className="text-[11px] text-slate-500">{site.state}</div>
       </div>
       {days.map((d) => {
-        const here = placed.filter((a) => a.siteId === site.id && effectiveDate(a) === d);
-        const gone = ghosts.filter((a) => a.siteId === site.id && a.originalDate === d);
+        const here = placed.filter((a) => a.siteId === site.id && a.originalDate === d);
         return (
           <div key={d} data-cell={`${site.id}:${d}`} className={`min-h-[92px] space-y-1.5 rounded-xl border p-1.5 ${d === today ? 'border-sky-500/20 bg-sky-500/[0.04]' : 'border-line/40 bg-deep/40'}`}>
             {here.map((a) => <Card key={a.id} a={a} today={today} onOpen={onOpen} />)}
-            {gone.map((a) => <Ghost key={a.id} a={a} onOpen={onOpen} />)}
           </div>
         );
       })}
@@ -181,8 +173,8 @@ function Card({ a, today, onOpen }: { a: ScheduledActivity; today: string; onOpe
       </div>
       <div className={`pl-1 text-[13px] leading-tight text-slate-200 ${cancelled ? 'line-through' : ''}`}>{wf.name}</div>
       {isMoved(a) && (
-        <div className="pl-1 pt-0.5 text-[11px] text-violet-300" data-role="moved-from">
-          ↷ planned {fmtDay(a.originalDate)}
+        <div className="pl-1 pt-0.5 text-[11px] text-violet-300" data-role="moved-to">
+          ↷ moved → {fmtDay(effectiveDate(a))}
         </div>
       )}
       {a.actualFlightDate && (
@@ -199,21 +191,6 @@ function Card({ a, today, onOpen }: { a: ScheduledActivity; today: string; onOpe
   );
 }
 
-/** Original slot of a moved activity: stays visible, dashed, points to the new date. */
-function Ghost({ a, onOpen }: { a: ScheduledActivity; onOpen: (id: string) => void }) {
-  const wf = WF[a.wf];
-  return (
-    <button
-      data-ghost-for={a.id}
-      onClick={() => onOpen(a.id)}
-      className="block w-full rounded-lg border border-dashed border-slate-600/60 px-2.5 py-1.5 text-left text-[11px] text-slate-500 transition hover:border-violet-400/50 hover:text-slate-300"
-      title="Originally planned here"
-    >
-      <span className="font-mono" style={{ color: wf.color, opacity: 0.6 }}>{wf.code}</span> planned · moved → {fmtDay(effectiveDate(a))}
-    </button>
-  );
-}
-
 function Legend() {
   return (
     <div className="hud flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
@@ -223,10 +200,6 @@ function Legend() {
           {SCHED[s].label}
         </span>
       ))}
-      <span className="h-4 w-px bg-line" />
-      <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
-        <span className="h-3 w-5 rounded border border-dashed border-slate-500" /> original slot
-      </span>
     </div>
   );
 }

@@ -71,7 +71,7 @@ export interface ScheduledActivity {
   siteId: string; // -> Site.id
   wf: WorkflowKey;
   flightActivityId: string; // -> Activity.id of the workflow's flight stage
-  // original fixed plan — written once at creation, never changed
+  // original fixed plan — only changes if the fixed schedule is edited before the item is worked on
   originalDate: string;
   originalDay: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
   // revised plan (only after a reschedule)

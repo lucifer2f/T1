@@ -48,6 +48,7 @@ export default function App() {
         site={site}
         flyFrom={flyFrom}
         focusWf={route.wf}
+        week={route.from?.match(/^schedule\/(\d{4}-\d{2}-\d{2})$/)?.[1]}
         backLabel={route.from?.startsWith('schedule') ? 'Schedule' : 'Docks'}
         onBack={() => {
           setFlyFrom(null);

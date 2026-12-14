@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Site, WorkflowKey } from '../../types';
 import { STATUS, STATUS_ORDER } from '../../domain/status';
 import { WF } from '../../domain/stages';
+import { scheduledFor } from '../../domain/schedule';
+import { mondayOf, todayIST } from '../../lib/date';
+import { useStore } from '../../store/store';
 import type { AttentionItem } from '../../domain/derive';
 import { DOCK_R, NODE_R, nodePos, worldBounds } from '../../lib/layout';
 import { usePanZoom } from '../../lib/usePanZoom';
@@ -19,6 +22,7 @@ export default function SiteView({
   onBack,
   focusWf = null,
   backLabel = 'Docks',
+  week = null,
 }: {
   site: Site;
   flyFrom: DOMRect | null;
@@ -26,7 +30,16 @@ export default function SiteView({
   /** Opened from the schedule: focus this workflow and open its flight stage. */
   focusWf?: WorkflowKey | null;
   backLabel?: string;
+  /** Calendar week whose plan dates are shown; defaults to this week. */
+  week?: string | null;
 }) {
+  const { data } = useStore();
+  const planWeek = week ?? mondayOf(todayIST());
+  const planFor = (wf: WorkflowKey) => scheduledFor(data.schedule, planWeek, site.id, wf)?.originalDate;
+  const acDate = planFor('ac');
+  const dcDate = planFor('dc');
+  const siteDate = planFor('site');
+  const plan = useMemo(() => ({ ac: acDate, dc: dcDate, site: siteDate }), [acDate, dcDate, siteDate]);
   const bounds = useMemo(worldBounds, []);
   const insets = useMemo(() => ({ left: 24, right: 24, top: 80, bottom: 40 }), []);
   const pz = usePanZoom(bounds, insets);
@@ -194,6 +207,7 @@ export default function SiteView({
               hoveredId={hoverNode?.activity.id ?? null}
               selectedId={selNode?.activity.id ?? null}
               flashId={flash}
+              plan={plan}
               onHover={onHover}
               onActivate={onActivate}
             />
